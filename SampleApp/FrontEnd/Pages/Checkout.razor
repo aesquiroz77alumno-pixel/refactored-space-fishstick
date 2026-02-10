@@ -1,0 +1,149 @@
+@page "/checkout"
+@using BackEnd.Models
+@using FrontEnd.Data
+@inject CartService CartService
+@inject OrderClient OrderClient
+@inject NavigationManager NavigationManager
+
+<div class="container mt-4">
+    <h1>💳 Checkout</h1>
+
+    @if (CartService.GetCartItems().Count == 0)
+    {
+        <div class="alert alert-warning mt-3">
+            Carrito vacío. Por favor agrega productos antes de continuar.
+        </div>
+        <button class="btn btn-primary" @onclick="() => NavigationManager.NavigateTo('/tienda')">
+            Volver a la tienda
+        </button>
+    }
+    else
+    {
+        <div class="row mt-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Información de Envío</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label">Nombre Completo *</label>
+                            <input type="text" class="form-control" @bind="order.CustomerName" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Email *</label>
+                            <input type="email" class="form-control" @bind="order.CustomerEmail" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Dirección de Envío *</label>
+                            <textarea class="form-control" rows="3" @bind="order.ShippingAddress"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Resumen de Compra</h5>
+                    </div>
+                    <div class="card-body">
+                        <table class="table table-sm">
+                            <tbody>
+                                @foreach (var item in CartService.GetCartItems())
+                                {
+                                    <tr>
+                                        <td>@item.ProductName x @item.Quantity</td>
+                                        <td class="text-end">$@item.Total.ToString("F2")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        <hr />
+                        <div class="d-flex justify-content-between">
+                            <strong>Total:</strong>
+                            <strong class="h5">$@CartService.GetCartTotal().ToString("F2")</strong>
+                        </div>
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    <div class="alert alert-danger mt-3">@errorMessage</div>
+                }
+
+                @if (processingOrder)
+                {
+                    <div class="alert alert-info mt-3">Procesando tu pedido...</div>
+                }
+                else
+                {
+                    <button class="btn btn-success w-100 mt-3" @onclick="PlaceOrder" disabled="@(!IsFormValid())">
+                        Confirmar Pedido
+                    </button>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private Order order = new() { Items = [] };
+    private string errorMessage = "";
+    private bool processingOrder = false;
+
+    private bool IsFormValid()
+    {
+        return !string.IsNullOrWhiteSpace(order.CustomerName) &&
+               !string.IsNullOrWhiteSpace(order.CustomerEmail) &&
+               !string.IsNullOrWhiteSpace(order.ShippingAddress) &&
+               CartService.GetCartItems().Count > 0;
+    }
+
+    private async Task PlaceOrder()
+    {
+        if (!IsFormValid())
+        {
+            errorMessage = "Por favor completa todos los campos.";
+            return;
+        }
+
+        processingOrder = true;
+        errorMessage = "";
+
+        try
+        {
+            // Crear los items del pedido desde el carrito
+            foreach (var cartItem in CartService.GetCartItems())
+            {
+                order.Items.Add(new OrderItem
+                {
+                    ProductId = cartItem.ProductId,
+                    ProductName = cartItem.ProductName,
+                    Price = cartItem.Price,
+                    Quantity = cartItem.Quantity
+                });
+            }
+
+            var createdOrder = await OrderClient.CreateOrderAsync(order);
+
+            if (createdOrder != null)
+            {
+                CartService.ClearCart();
+                NavigationManager.NavigateTo($"/pedido/{createdOrder.Id}");
+            }
+            else
+            {
+                errorMessage = "Error al procesar el pedido. Intenta de nuevo.";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            processingOrder = false;
+        }
+    }
+}

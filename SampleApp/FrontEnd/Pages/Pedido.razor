@@ -1,0 +1,96 @@
+@page "/pedido/{OrderId:int}"
+@using BackEnd.Models
+@using FrontEnd.Data
+@inject OrderClient OrderClient
+@inject NavigationManager NavigationManager
+
+<div class="container mt-4">
+    <h1>✅ Pedido Confirmado</h1>
+
+    @if (order == null)
+    {
+        <p>Cargando información del pedido...</p>
+    }
+    else
+    {
+        <div class="alert alert-success mt-3">
+            <h4>¡Gracias por tu compra!</h4>
+            <p>Tu pedido #@order.Id ha sido registrado correctamente.</p>
+        </div>
+
+        <div class="row mt-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Detalles del Pedido</h5>
+                    </div>
+                    <div class="card-body">
+                        <p><strong>Número de Pedido:</strong> #@order.Id</p>
+                        <p><strong>Fecha:</strong> @order.OrderDate.ToString("dd/MM/yyyy HH:mm")</p>
+                        <p><strong>Estado:</strong> <span class="badge bg-info">@order.Status</span></p>
+                        <p><strong>Cliente:</strong> @order.CustomerName</p>
+                        <p><strong>Email:</strong> @order.CustomerEmail</p>
+                        <p><strong>Dirección:</strong><br />@order.ShippingAddress</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Artículos</h5>
+                    </div>
+                    <div class="card-body">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Producto</th>
+                                    <th class="text-end">Cantidad</th>
+                                    <th class="text-end">Precio</th>
+                                    <th class="text-end">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in order.Items)
+                                {
+                                    <tr>
+                                        <td>@item.ProductName</td>
+                                        <td class="text-end">@item.Quantity</td>
+                                        <td class="text-end">$@item.Price.ToString("F2")</td>
+                                        <td class="text-end">$@item.Total.ToString("F2")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        <hr />
+                        <div class="d-flex justify-content-between">
+                            <strong>Total del Pedido:</strong>
+                            <strong class="h5">$@order.Total.ToString("F2")</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="btn btn-primary w-100 mt-3" @onclick="GoToStore">
+                    Continuar comprando
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int OrderId { get; set; }
+
+    private Order? order;
+
+    protected override async Task OnInitializedAsync()
+    {
+        order = await OrderClient.GetOrderByIdAsync(OrderId);
+    }
+
+    private void GoToStore()
+    {
+        NavigationManager.NavigateTo("/tienda");
+    }
+}

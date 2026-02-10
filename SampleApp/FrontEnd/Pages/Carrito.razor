@@ -1,0 +1,114 @@
+@page "/carrito"
+@using FrontEnd.Data
+@inject CartService CartService
+@inject NavigationManager NavigationManager
+
+<div class="container mt-4">
+    <h1>🛒 Mi Carrito</h1>
+
+    @if (CartService.GetCartItems().Count == 0)
+    {
+        <div class="alert alert-info mt-3">
+            <p>Tu carrito está vacío.</p>
+            <button class="btn btn-primary" @onclick="() => NavigationManager.NavigateTo('/tienda')">
+                Continuar comprando
+            </button>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive mt-4">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Producto</th>
+                        <th>Precio</th>
+                        <th>Cantidad</th>
+                        <th>Total</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in CartService.GetCartItems())
+                    {
+                        <tr>
+                            <td>@item.ProductName</td>
+                            <td>$@item.Price.ToString("F2")</td>
+                            <td>
+                                <input type="number" min="1" value="@item.Quantity" class="form-control" style="width: 80px;"
+                                    @onchange="e => UpdateQuantity(item.ProductId, (int)e.Value!)" />
+                            </td>
+                            <td>$@item.Total.ToString("F2")</td>
+                            <td>
+                                <button class="btn btn-danger btn-sm" @onclick="() => RemoveFromCart(item.ProductId)">
+                                    Eliminar
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="row mt-4">
+            <div class="col-md-8"></div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Resumen</h5>
+                        <hr />
+                        <p class="lead mb-0">
+                            Total: <strong>$@CartService.GetCartTotal().ToString("F2")</strong>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mt-3">
+            <div class="col-md-12">
+                <button class="btn btn-secondary me-2" @onclick="() => NavigationManager.NavigateTo('/tienda')">
+                    ← Continuar comprando
+                </button>
+                <button class="btn btn-warning me-2" @onclick="ClearCart">
+                    Vaciar carrito
+                </button>
+                <button class="btn btn-success float-end" @onclick="GoToCheckout">
+                    Proceder al pago →
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        CartService.OnCartChanged += StateHasChanged;
+    }
+
+    void IDisposable.Dispose()
+    {
+        CartService.OnCartChanged -= StateHasChanged;
+    }
+
+    private void UpdateQuantity(int productId, int quantity)
+    {
+        CartService.UpdateQuantity(productId, quantity);
+    }
+
+    private void RemoveFromCart(int productId)
+    {
+        CartService.RemoveFromCart(productId);
+    }
+
+    private void ClearCart()
+    {
+        CartService.ClearCart();
+    }
+
+    private void GoToCheckout()
+    {
+        NavigationManager.NavigateTo("/checkout");
+    }
+}

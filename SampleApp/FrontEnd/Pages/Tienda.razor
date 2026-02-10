@@ -1,0 +1,113 @@
+@page "/tienda"
+@using BackEnd.Models
+@using FrontEnd.Data
+@inject ProductClient ProductClient
+@inject CartService CartService
+@inject NavigationManager NavigationManager
+
+<div class="container mt-4">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1>Catálogo de Productos</h1>
+        </div>
+        <div class="col-md-4 text-end">
+            <button class="btn btn-outline-primary me-2" @onclick="GoToCart">
+                🛒 Carrito (@CartService.GetCartCount())
+            </button>
+        </div>
+    </div>
+
+    <div class="row mb-3">
+        <div class="col-md-3">
+            <label>Filtrar por categoría:</label>
+            <select class="form-select" @onchange="FilterByCategory">
+                <option value="">Todas las categorías</option>
+                @foreach (var cat in categories)
+                {
+                    <option value="@cat">@cat</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    @if (products == null)
+    {
+        <p>Cargando productos...</p>
+    }
+    else if (products.Count == 0)
+    {
+        <p>No hay productos disponibles.</p>
+    }
+    else
+    {
+        <div class="row">
+            @foreach (var product in products)
+            {
+                <div class="col-md-6 col-lg-4 mb-4">
+                    <div class="card h-100">
+                        <img src="@product.ImageUrl" class="card-img-top" alt="@product.Name" style="height: 200px; object-fit: cover;">
+                        <div class="card-body">
+                            <h5 class="card-title">@product.Name</h5>
+                            <p class="card-text">@product.Description</p>
+                            <p class="text-muted small">Categoría: @product.Category</p>
+                            <p class="text-muted">Stock: @product.Stock</p>
+                            <p class="h4 mb-3">$@product.Price.ToString("F2")</p>
+                            @if (product.Stock > 0)
+                            {
+                                <button class="btn btn-primary w-100" @onclick="() => AddToCart(product)">
+                                    Agregar al Carrito
+                                </button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-danger w-100" disabled>
+                                    Sin Stock
+                                </button>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private List<Product>? products;
+    private List<string> categories = new();
+    private string selectedCategory = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProducts();
+        categories = await ProductClient.GetCategoriesAsync();
+    }
+
+    private async Task LoadProducts()
+    {
+        if (string.IsNullOrEmpty(selectedCategory))
+        {
+            products = await ProductClient.GetAllProductsAsync();
+        }
+        else
+        {
+            products = await ProductClient.GetProductsByCategoryAsync(selectedCategory);
+        }
+    }
+
+    private async Task FilterByCategory(ChangeEventArgs e)
+    {
+        selectedCategory = e.Value as string ?? "";
+        await LoadProducts();
+    }
+
+    private void AddToCart(Product product)
+    {
+        CartService.AddToCart(product, 1);
+    }
+
+    private void GoToCart()
+    {
+        NavigationManager.NavigateTo("/carrito");
+    }
+}
